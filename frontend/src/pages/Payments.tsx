@@ -124,8 +124,9 @@ export default function Payments() {
             return (
               <tr key={payment.id}>
                 <td>{payment.id}</td>
-                <td>{reservation?.name || reservation?.workspace?.name || payment.reservationId || 'N/A'}</td>
-                <td>${payment.amount}</td>
+                <td>
+                  {reservation?.workspaceId || payment.reservationId || 'N/A'}
+                </td><td>${payment.amount}</td>
                 <td>{payment.paymentMethod || 'N/A'}</td>
                 <td>
                   <select
