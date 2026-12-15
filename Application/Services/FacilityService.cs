@@ -1,5 +1,7 @@
-using Domain.Entities;
+using Application.DTOs;
+using Application.Mappings;
 using Domain.Repositories;
+using ErrorOr;
 
 namespace Application.Services;
 
@@ -12,30 +14,52 @@ public class FacilityService : IFacilityService
         _repository = repository;
     }
 
-    public async Task<Facility?> GetByIdAsync(int id)
+    public async Task<ErrorOr<List<FacilityResponse>>> GetAllAsync()
     {
-        return await _repository.GetByIdAsync(id);
+        var facilities = await _repository.GetAllAsync();
+        return facilities.Select(f => f.ToResponse()).ToList();
     }
 
-    public async Task<IEnumerable<Facility>> GetAllAsync()
+    public async Task<ErrorOr<FacilityResponse>> GetByIdAsync(int id)
     {
-        return await _repository.GetAllAsync();
+        var facility = await _repository.GetByIdAsync(id);
+        if (facility is null)
+        {
+            return Error.NotFound("Facility.NotFound", $"Facility with ID {id} was not found.");
+        }
+
+        return facility.ToResponse();
     }
 
-    public async Task<Facility> CreateAsync(Facility facility)
+    public async Task<ErrorOr<FacilityResponse>> CreateAsync(CreateFacilityRequest request)
     {
+        var facility = request.ToEntity();
         await _repository.AddAsync(facility);
-        return facility;
+        return facility.ToResponse();
     }
 
-    public async Task<Facility> UpdateAsync(Facility facility)
+    public async Task<ErrorOr<FacilityResponse>> UpdateAsync(int id, UpdateFacilityRequest request)
     {
-        await _repository.UpdateAsync(facility);
-        return facility;
+        var existing = await _repository.GetByIdAsync(id);
+        if (existing is null)
+        {
+            return Error.NotFound("Facility.NotFound", $"Facility with ID {id} was not found.");
+        }
+
+        existing.UpdateEntity(request);
+        await _repository.UpdateAsync(existing);
+        return existing.ToResponse();
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task<ErrorOr<Deleted>> DeleteAsync(int id)
     {
+        var existing = await _repository.GetByIdAsync(id);
+        if (existing is null)
+        {
+            return Error.NotFound("Facility.NotFound", $"Facility with ID {id} was not found.");
+        }
+
         await _repository.DeleteAsync(id);
+        return Result.Deleted;
     }
 }
