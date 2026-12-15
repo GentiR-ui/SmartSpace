@@ -1,55 +1,29 @@
-using Application.Services;
-using Domain.Entities;
+using Application.DTOs;
+using Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
-namespace API.Controllers
+namespace API.Controllers;
+
+[Route("api/[controller]")]
+public class PaymentsController(IPaymentService service) : BaseApiController
 {
-    [ApiController]
-    [Route("api/[controller]")]
-    public class PaymentsController : ControllerBase
-    {
-        private readonly IPaymentService _service;
+    [HttpGet]
+    public async Task<IActionResult> GetAll() =>
+        Handle(await service.GetAllAsync());
 
-        public PaymentsController(IPaymentService service)
-        {
-            _service = service;
-        }
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetById(int id) =>
+        Handle(await service.GetByIdAsync(id));
 
-        [HttpGet]
-        public async Task<IActionResult> GetAll()
-        {
-            var items = await _service.GetAllAsync();
-            return Ok(items);
-        }
+    [HttpPost]
+    public async Task<IActionResult> Create(CreatePaymentRequest request) =>
+        Handle(await service.CreateAsync(request));
 
-        [HttpGet("{id}")]
-        public async Task<IActionResult> GetById(int id)
-        {
-            var item = await _service.GetByIdAsync(id);
-            if (item == null) return NotFound();
-            return Ok(item);
-        }
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(int id, UpdatePaymentRequest request) =>
+        Handle(await service.UpdateAsync(id, request));
 
-        [HttpPost]
-        public async Task<IActionResult> Create([FromBody] Payment payment)
-        {
-            var created = await _service.CreateAsync(payment);
-            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
-        }
-
-        [HttpPut("{id}")]
-        public async Task<IActionResult> Update(int id, [FromBody] Payment payment)
-        {
-            if (id != payment.Id) return BadRequest();
-            var updated = await _service.UpdateAsync(payment);
-            return Ok(updated);
-        }
-
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
-        {
-            await _service.DeleteAsync(id);
-            return NoContent();
-        }
-    }
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(int id) =>
+        Handle(await service.DeleteAsync(id));
 }
