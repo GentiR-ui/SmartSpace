@@ -1,5 +1,8 @@
-using Domain.Entities;
+using Application.DTOs;
+using Application.Interfaces;
+using Application.Mappings;
 using Domain.Repositories;
+using ErrorOr;
 
 namespace Application.Services;
 
@@ -12,30 +15,66 @@ public class PersonService : IPersonService
         _repository = repository;
     }
 
-    public async Task<Person?> GetByIdAsync(int id)
+    public async Task<ErrorOr<List<PersonResponse>>> GetAllAsync()
     {
-        return await _repository.GetByIdAsync(id);
+        var persons = await _repository.GetAllAsync();
+
+        return persons
+            .Select(person => person.ToResponse())
+            .ToList();
     }
 
-    public async Task<IEnumerable<Person>> GetAllAsync()
+    public async Task<ErrorOr<PersonResponse>> GetByIdAsync(int id)
     {
-        return await _repository.GetAllAsync();
+        var person = await _repository.GetByIdAsync(id);
+
+        if (person is null)
+            return Error.NotFound(
+                "Person.NotFound",
+                $"Person with ID {id} was not found.");
+
+        return person.ToResponse();
     }
 
-    public async Task<Person> CreateAsync(Person person)
+    public async Task<ErrorOr<PersonResponse>> CreateAsync(
+        CreatePersonRequest request)
     {
+        var person = request.ToEntity();
+
         await _repository.AddAsync(person);
-        return person;
+
+        return person.ToResponse();
     }
 
-    public async Task<Person> UpdateAsync(Person person)
+    public async Task<ErrorOr<PersonResponse>> UpdateAsync(
+        int id,
+        UpdatePersonRequest request)
     {
+        var person = await _repository.GetByIdAsync(id);
+
+        if (person is null)
+            return Error.NotFound(
+                "Person.NotFound",
+                $"Person with ID {id} was not found.");
+
+        person.UpdateEntity(request);
+
         await _repository.UpdateAsync(person);
-        return person;
+
+        return person.ToResponse();
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task<ErrorOr<Deleted>> DeleteAsync(int id)
     {
+        var person = await _repository.GetByIdAsync(id);
+
+        if (person is null)
+            return Error.NotFound(
+                "Person.NotFound",
+                $"Person with ID {id} was not found.");
+
         await _repository.DeleteAsync(id);
+
+        return Result.Deleted;
     }
 }

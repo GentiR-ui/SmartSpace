@@ -1,5 +1,8 @@
-using Domain.Entities;
+using Application.DTOs;
+using Application.Interfaces;
+using Application.Mappings;
 using Domain.Repositories;
+using ErrorOr;
 
 namespace Application.Services;
 
@@ -12,30 +15,66 @@ public class ReviewService : IReviewService
         _repository = repository;
     }
 
-    public async Task<Review?> GetByIdAsync(int id)
+    public async Task<ErrorOr<List<ReviewResponse>>> GetAllAsync()
     {
-        return await _repository.GetByIdAsync(id);
+        var reviews = await _repository.GetAllAsync();
+
+        return reviews
+            .Select(review => review.ToResponse())
+            .ToList();
     }
 
-    public async Task<IEnumerable<Review>> GetAllAsync()
+    public async Task<ErrorOr<ReviewResponse>> GetByIdAsync(int id)
     {
-        return await _repository.GetAllAsync();
+        var review = await _repository.GetByIdAsync(id);
+
+        if (review is null)
+            return Error.NotFound(
+                "Review.NotFound",
+                $"Review with ID {id} was not found.");
+
+        return review.ToResponse();
     }
 
-    public async Task<Review> CreateAsync(Review review)
+    public async Task<ErrorOr<ReviewResponse>> CreateAsync(
+        CreateReviewRequest request)
     {
+        var review = request.ToEntity();
+
         await _repository.AddAsync(review);
-        return review;
+
+        return review.ToResponse();
     }
 
-    public async Task<Review> UpdateAsync(Review review)
+    public async Task<ErrorOr<ReviewResponse>> UpdateAsync(
+        int id,
+        UpdateReviewRequest request)
     {
+        var review = await _repository.GetByIdAsync(id);
+
+        if (review is null)
+            return Error.NotFound(
+                "Review.NotFound",
+                $"Review with ID {id} was not found.");
+
+        review.UpdateEntity(request);
+
         await _repository.UpdateAsync(review);
-        return review;
+
+        return review.ToResponse();
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task<ErrorOr<Deleted>> DeleteAsync(int id)
     {
+        var review = await _repository.GetByIdAsync(id);
+
+        if (review is null)
+            return Error.NotFound(
+                "Review.NotFound",
+                $"Review with ID {id} was not found.");
+
         await _repository.DeleteAsync(id);
+
+        return Result.Deleted;
     }
 }

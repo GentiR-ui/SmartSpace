@@ -1,5 +1,8 @@
-using Domain.Entities;
+using Application.DTOs;
+using Application.Interfaces;
+using Application.Mappings;
 using Domain.Repositories;
+using ErrorOr;
 
 namespace Application.Services;
 
@@ -12,30 +15,52 @@ public class WorkspaceTypeService : IWorkspaceTypeService
         _repository = repository;
     }
 
-    public async Task<WorkspaceType?> GetByIdAsync(int id)
+    public async Task<ErrorOr<List<WorkspaceTypeResponse>>> GetAllAsync()
     {
-        return await _repository.GetByIdAsync(id);
+        var workspaceTypes = await _repository.GetAllAsync();
+        return workspaceTypes.Select(wt => wt.ToResponse()).ToList();
     }
 
-    public async Task<IEnumerable<WorkspaceType>> GetAllAsync()
+    public async Task<ErrorOr<WorkspaceTypeResponse>> GetByIdAsync(int id)
     {
-        return await _repository.GetAllAsync();
+        var workspaceType = await _repository.GetByIdAsync(id);
+        if (workspaceType is null)
+        {
+            return Error.NotFound("WorkspaceType.NotFound", $"WorkspaceType with ID {id} was not found.");
+        }
+
+        return workspaceType.ToResponse();
     }
 
-    public async Task<WorkspaceType> CreateAsync(WorkspaceType workspaceType)
+    public async Task<ErrorOr<WorkspaceTypeResponse>> CreateAsync(CreateWorkspaceTypeRequest request)
     {
+        var workspaceType = request.ToEntity();
         await _repository.AddAsync(workspaceType);
-        return workspaceType;
+        return workspaceType.ToResponse();
     }
 
-    public async Task<WorkspaceType> UpdateAsync(WorkspaceType workspaceType)
+    public async Task<ErrorOr<WorkspaceTypeResponse>> UpdateAsync(int id, UpdateWorkspaceTypeRequest request)
     {
-        await _repository.UpdateAsync(workspaceType);
-        return workspaceType;
+        var existing = await _repository.GetByIdAsync(id);
+        if (existing is null)
+        {
+            return Error.NotFound("WorkspaceType.NotFound", $"WorkspaceType with ID {id} was not found.");
+        }
+
+        existing.UpdateEntity(request);
+        await _repository.UpdateAsync(existing);
+        return existing.ToResponse();
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task<ErrorOr<Deleted>> DeleteAsync(int id)
     {
+        var existing = await _repository.GetByIdAsync(id);
+        if (existing is null)
+        {
+            return Error.NotFound("WorkspaceType.NotFound", $"WorkspaceType with ID {id} was not found.");
+        }
+
         await _repository.DeleteAsync(id);
+        return Result.Deleted;
     }
 }
