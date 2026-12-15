@@ -1,5 +1,8 @@
-using Domain.Entities;
+using Application.DTOs;
+using Application.Interfaces;
+using Application.Mappings;
 using Domain.Repositories;
+using ErrorOr;
 
 namespace Application.Services;
 
@@ -12,30 +15,52 @@ public class ReservationService : IReservationService
         _repository = repository;
     }
 
-    public async Task<Reservation?> GetByIdAsync(int id)
+    public async Task<ErrorOr<List<ReservationResponse>>> GetAllAsync()
     {
-        return await _repository.GetByIdAsync(id);
+        var reservations = await _repository.GetAllAsync();
+        return reservations.Select(r => r.ToResponse()).ToList();
     }
 
-    public async Task<IEnumerable<Reservation>> GetAllAsync()
+    public async Task<ErrorOr<ReservationResponse>> GetByIdAsync(int id)
     {
-        return await _repository.GetAllAsync();
+        var reservation = await _repository.GetByIdAsync(id);
+        if (reservation is null)
+        {
+            return Error.NotFound("Reservation.NotFound", $"Reservation with ID {id} was not found.");
+        }
+
+        return reservation.ToResponse();
     }
 
-    public async Task<Reservation> CreateAsync(Reservation reservation)
+    public async Task<ErrorOr<ReservationResponse>> CreateAsync(CreateReservationRequest request)
     {
+        var reservation = request.ToEntity();
         await _repository.AddAsync(reservation);
-        return reservation;
+        return reservation.ToResponse();
     }
 
-    public async Task<Reservation> UpdateAsync(Reservation reservation)
+    public async Task<ErrorOr<ReservationResponse>> UpdateAsync(int id, UpdateReservationRequest request)
     {
-        await _repository.UpdateAsync(reservation);
-        return reservation;
+        var existing = await _repository.GetByIdAsync(id);
+        if (existing is null)
+        {
+            return Error.NotFound("Reservation.NotFound", $"Reservation with ID {id} was not found.");
+        }
+
+        existing.UpdateEntity(request);
+        await _repository.UpdateAsync(existing);
+        return existing.ToResponse();
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task<ErrorOr<Deleted>> DeleteAsync(int id)
     {
+        var existing = await _repository.GetByIdAsync(id);
+        if (existing is null)
+        {
+            return Error.NotFound("Reservation.NotFound", $"Reservation with ID {id} was not found.");
+        }
+
         await _repository.DeleteAsync(id);
+        return Result.Deleted;
     }
 }
